@@ -3,8 +3,6 @@ name: Build NikonLive Drive APK
 on:
   push:
     branches: [ "main", "master" ]
-  pull_request:
-    branches: [ "main", "master" ]
   workflow_dispatch:
 
 jobs:
@@ -22,24 +20,31 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Run Unit Tests
-        run: gradle testDebugUnitTest --stacktrace
-
-      - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
-
-      - name: Rename APK for clarity
+      - name: Detect Project Directory & Build APK
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/NikonLiveDrive-debug.apk
+          if [ -f "settings.gradle.kts" ]; then
+            PROJECT_DIR="."
+          elif [ -f "NikonLiveDrive/settings.gradle.kts" ]; then
+            PROJECT_DIR="NikonLiveDrive"
+          else
+            echo "File settings.gradle.kts tidak ditemukan! Pastikan seluruh isi ZIP sudah di-upload."
+            exit 1
+          fi
+          cd "$PROJECT_DIR"
+          gradle testDebugUnitTest assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/NikonLiveDrive-debug.apk"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: NikonLiveDrive-APK
-          path: app/build/outputs/apk/debug/NikonLiveDrive-debug.apk
+          path: NikonLiveDrive-debug.apk
           retention-days: 30
